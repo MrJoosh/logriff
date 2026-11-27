@@ -23,13 +23,13 @@ pub fn generate_stats(path: &str, args: &Args) -> Result<Stats, ParseError> {
         }
         stats.lines += 1;
         line = line.trim().to_string();
-        let parsed_raw = match parse_line(&stats.lines, &line) {
+        let parsed_raw = match parse_line(&line) {
             Ok(parsed_raw) => parsed_raw,
             Err(err) => {
                 if args.strict {
                     return Err(ParseError::Strict {
                         line: stats.lines,
-                        message: format!("{err}"),
+                        message: err.to_string(),
                     });
                 }
                 stats.error += 1;

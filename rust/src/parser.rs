@@ -1,4 +1,4 @@
-use crate::types::{HttpVerb, ParseError, ParsedLine, RawParsedLine};
+use crate::types::{HttpVerb, ParsedLine, RawParsedLine};
 use regex::Regex;
 use std::{net::IpAddr, sync::LazyLock};
 
@@ -48,23 +48,20 @@ static LINE_RE: LazyLock<Regex> = LazyLock::new(|| {
     .expect("invalid log line regex")
 });
 
-pub fn parse_line(n: &usize, line: &str) -> Result<RawParsedLine, ParseError> {
-    if let Some(caps) = LINE_RE.captures(line) {
-        return Ok(RawParsedLine {
-            remote_address: String::from(&caps["remote_addr"]),
-            timestamp: String::from(&caps["timestamp"]),
-            method: String::from(&caps["method"]),
-            path: String::from(&caps["path"]),
-            protocol: String::from(&caps["protocol"]),
-            status: String::from(&caps["status"]),
-            bytes_sent: String::from(&caps["bytes_sent"]),
-            response_time_ms: String::from(&caps["response_time_ms"]),
-            user_agent: String::from(&caps["user_agent"]),
-        });
-    }
-    Err(ParseError::Strict {
-        line: *n,
-        message: "failed to parse line".to_string(),
+pub fn parse_line(line: &str) -> Result<RawParsedLine, String> {
+    let caps = LINE_RE
+        .captures(line)
+        .ok_or_else(|| "failed to parse line".to_owned())?;
+    Ok(RawParsedLine {
+        remote_address: String::from(&caps["remote_addr"]),
+        timestamp: String::from(&caps["timestamp"]),
+        method: String::from(&caps["method"]),
+        path: String::from(&caps["path"]),
+        protocol: String::from(&caps["protocol"]),
+        status: String::from(&caps["status"]),
+        bytes_sent: String::from(&caps["bytes_sent"]),
+        response_time_ms: String::from(&caps["response_time_ms"]),
+        user_agent: String::from(&caps["user_agent"]),
     })
 }
 
@@ -130,12 +127,12 @@ pub fn validate_line(l: &RawParsedLine) -> Result<ParsedLine, String> {
 #[cfg(test)]
 mod parse_line_tests {
     use super::parse_line;
-    use crate::{test_helpers::LogLine, types::ParseError};
+    use crate::test_helpers::LogLine;
 
     #[test]
     fn extracts_all_fields() {
         let line = LogLine::default();
-        let r = parse_line(&1, &line.as_string()).unwrap();
+        let r = parse_line(&line.as_string()).unwrap();
 
         assert_eq!(r.remote_address, line.remote_address);
         assert_eq!(r.timestamp, line.timestamp);
@@ -154,7 +151,7 @@ mod parse_line_tests {
             user_agent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)".into(),
             ..Default::default()
         };
-        let r = parse_line(&1, &line.as_string()).unwrap();
+        let r = parse_line(&line.as_string()).unwrap();
         assert_eq!(r.user_agent, line.user_agent)
     }
 
@@ -164,7 +161,7 @@ mod parse_line_tests {
             bytes_sent: "0".into(),
             ..Default::default()
         };
-        let r = parse_line(&1, &line.as_string()).unwrap();
+        let r = parse_line(&line.as_string()).unwrap();
         assert_eq!(r.bytes_sent, line.bytes_sent)
     }
 
@@ -174,7 +171,7 @@ mod parse_line_tests {
             bytes_sent: "1000000000000".into(),
             ..Default::default()
         };
-        let r = parse_line(&1, &line.as_string()).unwrap();
+        let r = parse_line(&line.as_string()).unwrap();
         assert_eq!(r.bytes_sent, line.bytes_sent);
     }
 
@@ -184,36 +181,35 @@ mod parse_line_tests {
             protocol: "HTTP/3".into(),
             ..Default::default()
         };
-        let r = parse_line(&1, &line.as_string()).unwrap();
+        let r = parse_line(&line.as_string()).unwrap();
         assert_eq!(r.protocol, line.protocol)
     }
 
     #[test]
     fn reject_obvious_malform_blank() {
-        let err = parse_line(&1, "").unwrap_err();
-        assert!(matches!(err, ParseError::Strict { line: 1, .. }))
+        let err = parse_line("").unwrap_err();
+        assert_eq!(err, "failed to parse line".to_owned())
     }
 
     #[test]
     fn reject_obvious_malform_text() {
-        let err = parse_line(&1, "this is not a log line").unwrap_err();
-        assert!(matches!(err, ParseError::Strict { line: 1, .. }))
+        let err = parse_line("this is not a log line").unwrap_err();
+        assert_eq!(err, "failed to parse line".to_owned())
     }
 
     #[test]
     fn reject_obvious_malform_truncated() {
-        let err = parse_line(&1, "10.0.0.1 - - [06/Nov/2026:08:12:01 +0000]").unwrap_err();
-        assert!(matches!(err, ParseError::Strict { line: 1, .. }))
+        let err = parse_line("10.0.0.1 - - [06/Nov/2026:08:12:01 +0000]").unwrap_err();
+        assert_eq!(err, "failed to parse line".to_owned())
     }
 
     #[test]
     fn reject_obvious_malform_truncated_user_agent() {
         let err = parse_line(
-            &1,
             r#"10.0.0.1 - - [06/Nov/2026:08:12:01 +0000] "GET / HTTP/1.1" 200 42 1.2 "Go"#,
         )
         .unwrap_err();
-        assert!(matches!(err, ParseError::Strict { line: 1, .. }))
+        assert_eq!(err, "failed to parse line".to_owned())
     }
 
     #[test]
@@ -222,7 +218,7 @@ mod parse_line_tests {
             remote_address: "2001:db8::1".into(),
             ..Default::default()
         };
-        let r = parse_line(&1, &line.as_string()).unwrap();
+        let r = parse_line(&line.as_string()).unwrap();
         assert_eq!(r.remote_address, line.remote_address)
     }
 
@@ -232,7 +228,7 @@ mod parse_line_tests {
             remote_address: "::ffff:192.168.1.1".into(),
             ..Default::default()
         };
-        let r = parse_line(&1, &line.as_string()).unwrap();
+        let r = parse_line(&line.as_string()).unwrap();
         assert_eq!(r.remote_address, line.remote_address)
     }
 
@@ -242,7 +238,7 @@ mod parse_line_tests {
             remote_address: "fe80::1%eth0".into(),
             ..Default::default()
         };
-        let r = parse_line(&1, &line.as_string()).unwrap();
+        let r = parse_line(&line.as_string()).unwrap();
         assert_eq!(r.remote_address, line.remote_address)
     }
 
@@ -252,7 +248,7 @@ mod parse_line_tests {
             path: "/api/v1/items?page=2".into(),
             ..Default::default()
         };
-        let r = parse_line(&1, &line.as_string()).unwrap();
+        let r = parse_line(&line.as_string()).unwrap();
         assert_eq!(r.path, line.path)
     }
 
@@ -262,7 +258,7 @@ mod parse_line_tests {
             path: "/api/v1/items?page=2&foo=bar&user=@me&~group=|bar".into(),
             ..Default::default()
         };
-        let r = parse_line(&1, &line.as_string()).unwrap();
+        let r = parse_line(&line.as_string()).unwrap();
         assert_eq!(r.path, line.path)
     }
 
@@ -272,7 +268,7 @@ mod parse_line_tests {
             path: "/files/hello-world".into(),
             ..Default::default()
         };
-        let r = parse_line(&1, &line.as_string()).unwrap();
+        let r = parse_line(&line.as_string()).unwrap();
         assert_eq!(r.path, line.path)
     }
 
@@ -282,7 +278,7 @@ mod parse_line_tests {
             path: "/files/a%20b.txt".into(),
             ..Default::default()
         };
-        let r = parse_line(&1, &line.as_string()).unwrap();
+        let r = parse_line(&line.as_string()).unwrap();
         assert_eq!(r.path, line.path)
     }
 
@@ -292,7 +288,7 @@ mod parse_line_tests {
             timestamp: "2026-11-15T08:08:19.12345Z".into(),
             ..Default::default()
         };
-        let r = parse_line(&1, &line.as_string()).unwrap();
+        let r = parse_line(&line.as_string()).unwrap();
         assert_eq!(r.timestamp, line.timestamp)
     }
 
@@ -302,7 +298,7 @@ mod parse_line_tests {
             user_agent: "".into(),
             ..Default::default()
         };
-        let r = parse_line(&1, &line.as_string()).unwrap();
+        let r = parse_line(&line.as_string()).unwrap();
         assert_eq!(r.user_agent, line.user_agent)
     }
 }
