@@ -320,7 +320,26 @@ Max             : 0.00 ms
             .to_string();
         assert_eq!(r, expected)
     }
-}
 
-#[cfg(test)]
-mod test_text_format {}
+    #[test]
+    fn status_percentages_use_matched_not_total() {
+        let o = Output {
+            summary: Summary {
+                total_lines: 10,
+                matched_lines: 2,
+                error_lines: 8,
+            },
+            traffic: Traffic { total_bytes: 0 },
+            latency_ms: Latency {
+                min: 0.0,
+                mean: 0.0,
+                p95: 0.0,
+                max: 0.0,
+            },
+            status_codes: BTreeMap::from([("500".into(), 1)]),
+            top_routes: vec![],
+        };
+        let r = format_output(o, Format::Text).unwrap();
+        assert!(r.contains("500 :       1 (50.00%)"));
+    }
+}
