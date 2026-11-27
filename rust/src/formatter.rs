@@ -60,26 +60,28 @@ Max             : {:.2} ms
         output.latency_ms.mean,
         output.latency_ms.p95,
         output.latency_ms.max,
-        format_status_codes_text(&output.status_codes, &output.summary.total_lines),
+        format_status_codes_text(&output.status_codes, output.summary.matched_lines),
         output.top_routes.len(),
         format_top_routes_text(&output.top_routes)
     )
 }
 
-fn format_status_codes_text(status_codes: &BTreeMap<String, usize>, total: &usize) -> String {
+fn format_status_codes_text(status_codes: &BTreeMap<String, usize>, matched: usize) -> String {
     if status_codes.is_empty() {
-        return "".into();
+        return String::new();
     }
-    let mut out: Vec<String> = vec![];
-    for (status_code, count) in status_codes {
-        out.push(format!(
-            "{} : {:7} ({:5.2}%)",
-            status_code,
-            count,
-            (*count as f64 / *total as f64) * 100.0
-        ))
-    }
-    out.join("\n")
+    status_codes
+        .iter()
+        .map(|(code, count)| {
+            let pct = if matched == 0 {
+                0.0
+            } else {
+                *count as f64 / matched as f64 * 100.0
+            };
+            format!("{code} : {:>7} ({pct:5.2}%)", comma(*count))
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 fn format_top_routes_text(top_routes: &[RouteCount]) -> String {
