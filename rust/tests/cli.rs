@@ -103,3 +103,19 @@ fn strict_validation_error_is_reported_once_with_line_number() {
         "malformed input in line 2: invalid method: FLY"
     );
 }
+
+#[test]
+fn file_not_found_error_code() {
+    let (rc, stdout, stderr) = run(&["/this/file/does/not/exist/anywhere.log"], "");
+    assert_eq!(rc, 2);
+    assert_eq!(stdout, "");
+    assert!(stderr.contains("I/O error"));
+}
+
+#[test]
+fn invalid_status_code_filter_range() {
+    let (rc, stdout, stderr) = run(&["-s", "500", "-e", "200"], "");
+    assert_eq!(rc, 1);
+    assert_eq!(stdout, "");
+    assert!(stderr.contains("cannot be greater"));
+}
