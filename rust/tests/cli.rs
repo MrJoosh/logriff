@@ -64,7 +64,10 @@ fn malformed_input_strict_exit_code() {
     let (rc, stdout, stderr) = run(&["--strict"], input);
     assert_eq!(rc, 3);
     assert_eq!(stdout, "");
-    assert!(stderr.contains("failed to parse line"));
+    assert_eq!(
+        stderr.trim(),
+        "malformed input in line 1: failed to parse line"
+    );
 }
 
 #[test]
