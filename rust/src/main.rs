@@ -57,7 +57,17 @@ fn main() -> ExitCode {
         }
     };
 
-    println!("{}", output);
+    match write_output(&output) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(err) => {
+            eprintln!("{}", err);
+            ExitCode::from(2)
+        }
+    }
+}
 
-    ExitCode::SUCCESS
+fn write_output(output: &str) -> std::io::Result<()> {
+    use std::io::{self, Write};
+    let mut stdout = io::stdout().lock();
+    writeln!(stdout, "{output}")
 }
