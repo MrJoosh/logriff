@@ -99,7 +99,7 @@ pub fn validate_line<'a>(l: &RawParsedLine<'a>) -> Result<ParsedLine<'a>, String
     // Validate response time
     let response_time_ms = l
         .response_time_ms
-        .parse::<f32>()
+        .parse::<f64>()
         .map_err(|_| format!("invalid response time: {}", l.response_time_ms))?;
 
     if response_time_ms < 0.0 || !response_time_ms.is_finite() {

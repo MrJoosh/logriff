@@ -21,8 +21,8 @@ fn parse_http_status(s: &str) -> Result<u16, String> {
     Ok(n)
 }
 
-fn parse_min_duration(s: &str) -> Result<f32, String> {
-    let n: f32 = s
+fn parse_min_duration(s: &str) -> Result<f64, String> {
+    let n: f64 = s
         .parse()
         .map_err(|_| format!("invalid min-duration: {s}"))?;
     if n < 0.0 {
@@ -74,7 +74,7 @@ pub struct Args {
         value_parser = parse_min_duration,
         help = "Keep records with response time >= duration."
     )]
-    pub min_duration: Option<f32>,
+    pub min_duration: Option<f64>,
 
     #[arg(
         short = 'n',

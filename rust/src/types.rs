@@ -42,7 +42,7 @@ pub struct ParsedLine<'a> {
     pub protocol: &'a str,
     pub status: u16,
     pub bytes_sent: usize,
-    pub response_time_ms: f32,
+    pub response_time_ms: f64,
     pub user_agent: &'a str,
 }
 
@@ -97,7 +97,7 @@ pub struct Stats {
     pub matched: usize,
     pub error: usize,
     pub bytes_volume: usize,
-    pub response_times: Vec<f32>,
+    pub response_times: Vec<f64>,
     pub status_codes: HashMap<u16, usize>,
     pub route_distribution: HashMap<String, usize>,
 }
@@ -131,10 +131,10 @@ pub struct Traffic {
 
 #[derive(Debug, PartialEq, Serialize, Deserialize)]
 pub struct Latency {
-    pub min: f32,
-    pub mean: f32,
-    pub p95: f32,
-    pub max: f32,
+    pub min: f64,
+    pub mean: f64,
+    pub p95: f64,
+    pub max: f64,
 }
 
 #[derive(Debug, PartialEq, Serialize, Deserialize)]
