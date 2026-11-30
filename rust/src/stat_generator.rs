@@ -24,8 +24,9 @@ pub fn generate_stats<R: BufRead>(mut reader: R, args: &Args) -> Result<Stats, P
             break;
         }
         stats.lines += 1;
-        line = line.trim_end_matches(['\r', '\n']).to_string();
-        let parsed_raw = match parse_line(&line) {
+
+        let line = line.trim_end_matches(['\r', '\n']);
+        let parsed_raw = match parse_line(line) {
             Ok(parsed_raw) => parsed_raw,
             Err(err) => {
                 if args.strict {
@@ -57,14 +58,13 @@ pub fn generate_stats<R: BufRead>(mut reader: R, args: &Args) -> Result<Stats, P
         stats.matched += 1;
         stats.bytes_volume += parsed.bytes_sent;
         stats.response_times.push(parsed.response_time_ms);
-        *stats
-            .status_codes
-            .entry(parsed.status.to_owned())
-            .or_default() += 1;
-        *stats
-            .route_distribution
-            .entry(parsed.path.to_owned())
-            .or_default() += 1
+        *stats.status_codes.entry(parsed.status).or_default() += 1;
+        match stats.route_distribution.get_mut(parsed.path) {
+            Some(count) => *count += 1,
+            None => {
+                stats.route_distribution.insert(parsed.path.to_owned(), 1);
+            }
+        }
     }
 
     Ok(stats)

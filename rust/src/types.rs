@@ -45,29 +45,29 @@ impl FromStr for HttpVerb {
 }
 
 #[derive(Debug)]
-pub struct ParsedLine {
-    pub remote_address: String,
-    pub timestamp: String,
+pub struct ParsedLine<'a> {
+    pub remote_address: &'a str,
+    pub timestamp: &'a str,
     pub method: HttpVerb,
-    pub path: String,
-    pub protocol: String,
-    pub status: usize,
+    pub path: &'a str,
+    pub protocol: &'a str,
+    pub status: u16,
     pub bytes_sent: usize,
     pub response_time_ms: f32,
-    pub user_agent: String,
+    pub user_agent: &'a str,
 }
 
 #[derive(Debug)]
-pub struct RawParsedLine {
-    pub remote_address: String,
-    pub timestamp: String,
-    pub method: String,
-    pub path: String,
-    pub protocol: String,
-    pub status: String,
-    pub bytes_sent: String,
-    pub response_time_ms: String,
-    pub user_agent: String,
+pub struct RawParsedLine<'a> {
+    pub remote_address: &'a str,
+    pub timestamp: &'a str,
+    pub method: &'a str,
+    pub path: &'a str,
+    pub protocol: &'a str,
+    pub status: &'a str,
+    pub bytes_sent: &'a str,
+    pub response_time_ms: &'a str,
+    pub user_agent: &'a str,
 }
 
 #[derive(Debug)]
@@ -109,7 +109,7 @@ pub struct Stats {
     pub error: usize,
     pub bytes_volume: usize,
     pub response_times: Vec<f32>,
-    pub status_codes: HashMap<usize, usize>,
+    pub status_codes: HashMap<u16, usize>,
     pub route_distribution: HashMap<String, usize>,
 }
 

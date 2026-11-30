@@ -1,35 +1,38 @@
-use crate::types::{HttpVerb, ParsedLine, RawParsedLine};
+use crate::{
+    parser::validate_line,
+    types::{ParsedLine, RawParsedLine},
+};
 
 #[derive(Debug, Clone)]
-pub struct LogLine {
-    pub remote_address: String,
-    pub timestamp: String,
-    pub method: String,
-    pub path: String,
-    pub protocol: String,
-    pub status: String,
-    pub bytes_sent: String,
-    pub response_time_ms: String,
-    pub user_agent: String,
+pub struct LogLine<'a> {
+    pub remote_address: &'a str,
+    pub timestamp: &'a str,
+    pub method: &'a str,
+    pub path: &'a str,
+    pub protocol: &'a str,
+    pub status: &'a str,
+    pub bytes_sent: &'a str,
+    pub response_time_ms: &'a str,
+    pub user_agent: &'a str,
 }
 
-impl Default for LogLine {
+impl<'a> Default for LogLine<'a> {
     fn default() -> Self {
         Self {
-            remote_address: "192.168.1.10".into(),
-            timestamp: "06/Nov/2026:08:12:01 +0000".into(),
-            method: "GET".into(),
-            path: "/api/v1/health".into(),
-            protocol: "HTTP/1.1".into(),
-            status: "200".into(),
-            bytes_sent: "42".into(),
-            response_time_ms: "1.2".into(),
-            user_agent: "Go-http-client/1.1".into(),
+            remote_address: "192.168.1.10",
+            timestamp: "06/Nov/2026:08:12:01 +0000",
+            method: "GET",
+            path: "/api/v1/health",
+            protocol: "HTTP/1.1",
+            status: "200",
+            bytes_sent: "42",
+            response_time_ms: "1.2",
+            user_agent: "Go-http-client/1.1",
         }
     }
 }
 
-impl LogLine {
+impl<'a> LogLine<'a> {
     pub fn as_string(&self) -> String {
         format!(
             r#"{} - - [{}] "{} {} {}" {} {} {} "{}""#,
@@ -44,30 +47,20 @@ impl LogLine {
             self.user_agent
         )
     }
-    pub fn as_raw_parsed(&self) -> RawParsedLine {
+    pub fn as_raw_parsed(&self) -> RawParsedLine<'a> {
         RawParsedLine {
-            remote_address: self.remote_address.clone(),
-            timestamp: self.timestamp.clone(),
-            method: self.method.clone(),
-            path: self.path.clone(),
-            protocol: self.protocol.clone(),
-            status: self.status.clone(),
-            bytes_sent: self.bytes_sent.clone(),
-            response_time_ms: self.response_time_ms.clone(),
-            user_agent: self.user_agent.clone(),
+            remote_address: self.remote_address,
+            timestamp: self.timestamp,
+            method: self.method,
+            path: self.path,
+            protocol: self.protocol,
+            status: self.status,
+            bytes_sent: self.bytes_sent,
+            response_time_ms: self.response_time_ms,
+            user_agent: self.user_agent,
         }
     }
-    pub fn as_parsed(&self) -> ParsedLine {
-        ParsedLine {
-            remote_address: self.remote_address.clone(),
-            timestamp: self.timestamp.clone(),
-            method: self.method.parse::<HttpVerb>().unwrap(),
-            path: self.path.clone(),
-            protocol: self.protocol.clone(),
-            status: self.status.clone().parse().unwrap(),
-            bytes_sent: self.bytes_sent.clone().parse().unwrap(),
-            response_time_ms: self.response_time_ms.clone().parse().unwrap(),
-            user_agent: self.user_agent.clone(),
-        }
+    pub fn as_parsed(&self) -> ParsedLine<'a> {
+        validate_line(&self.as_raw_parsed()).expect("test fixtures should be valid")
     }
 }

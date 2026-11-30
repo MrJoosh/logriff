@@ -48,24 +48,24 @@ static LINE_RE: LazyLock<Regex> = LazyLock::new(|| {
     .expect("invalid log line regex")
 });
 
-pub fn parse_line(line: &str) -> Result<RawParsedLine, String> {
+pub fn parse_line<'a>(line: &'a str) -> Result<RawParsedLine<'a>, String> {
     let caps = LINE_RE
         .captures(line)
         .ok_or_else(|| "failed to parse line".to_owned())?;
     Ok(RawParsedLine {
-        remote_address: String::from(&caps["remote_addr"]),
-        timestamp: String::from(&caps["timestamp"]),
-        method: String::from(&caps["method"]),
-        path: String::from(&caps["path"]),
-        protocol: String::from(&caps["protocol"]),
-        status: String::from(&caps["status"]),
-        bytes_sent: String::from(&caps["bytes_sent"]),
-        response_time_ms: String::from(&caps["response_time_ms"]),
-        user_agent: String::from(&caps["user_agent"]),
+        remote_address: caps.get(1).unwrap().as_str(),
+        timestamp: caps.get(2).unwrap().as_str(),
+        method: caps.get(3).unwrap().as_str(),
+        path: caps.get(4).unwrap().as_str(),
+        protocol: caps.get(5).unwrap().as_str(),
+        status: caps.get(6).unwrap().as_str(),
+        bytes_sent: caps.get(7).unwrap().as_str(),
+        response_time_ms: caps.get(8).unwrap().as_str(),
+        user_agent: caps.get(9).unwrap().as_str(),
     })
 }
 
-pub fn validate_line(l: &RawParsedLine) -> Result<ParsedLine, String> {
+pub fn validate_line<'a>(l: &RawParsedLine<'a>) -> Result<ParsedLine<'a>, String> {
     // Validate remote address
     if l.remote_address.parse::<IpAddr>().is_err() {
         return Err(format!("invalid remote address: {}", l.remote_address));
@@ -78,12 +78,7 @@ pub fn validate_line(l: &RawParsedLine) -> Result<ParsedLine, String> {
         .map_err(|_| format!("invalid method: {}", l.method))?;
 
     // Cut query string from path
-    let path_parts = &l.path.split_once('?');
-    let path = if path_parts.is_none() {
-        &l.path
-    } else {
-        path_parts.unwrap().0
-    };
+    let path = l.path.split_once('?').map_or(l.path, |(head, _)| head);
 
     // Validate status
     let status = l
@@ -102,25 +97,25 @@ pub fn validate_line(l: &RawParsedLine) -> Result<ParsedLine, String> {
         .map_err(|_| format!("invalid bytes sent: {}", l.bytes_sent))?;
 
     // Validate response time
-    let response_time = l
+    let response_time_ms = l
         .response_time_ms
         .parse::<f32>()
         .map_err(|_| format!("invalid response time: {}", l.response_time_ms))?;
 
-    if response_time < 0.0 || !response_time.is_finite() {
+    if response_time_ms < 0.0 || !response_time_ms.is_finite() {
         return Err(format!("invalid response time: {}", l.response_time_ms));
     }
 
     Ok(ParsedLine {
-        remote_address: l.remote_address.clone(),
-        timestamp: l.timestamp.clone(),
+        remote_address: l.remote_address,
+        timestamp: l.timestamp,
         method,
-        path: path.to_string(),
-        protocol: l.protocol.clone(),
+        path,
+        protocol: l.protocol,
         status,
         bytes_sent,
-        response_time_ms: response_time,
-        user_agent: l.user_agent.clone(),
+        response_time_ms,
+        user_agent: l.user_agent,
     })
 }
 
@@ -132,7 +127,8 @@ mod parse_line_tests {
     #[test]
     fn extracts_all_fields() {
         let line = LogLine::default();
-        let r = parse_line(&line.as_string()).unwrap();
+        let line_str = line.as_string();
+        let r = parse_line(&line_str).unwrap();
 
         assert_eq!(r.remote_address, line.remote_address);
         assert_eq!(r.timestamp, line.timestamp);
@@ -148,40 +144,44 @@ mod parse_line_tests {
     #[test]
     fn preserves_spaces_in_user_agent() {
         let line = LogLine {
-            user_agent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)".into(),
+            user_agent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)",
             ..Default::default()
         };
-        let r = parse_line(&line.as_string()).unwrap();
+        let line_str = line.as_string();
+        let r = parse_line(&line_str).unwrap();
         assert_eq!(r.user_agent, line.user_agent)
     }
 
     #[test]
     fn accepts_zero_bytes() {
         let line = LogLine {
-            bytes_sent: "0".into(),
+            bytes_sent: "0",
             ..Default::default()
         };
-        let r = parse_line(&line.as_string()).unwrap();
+        let line_str = line.as_string();
+        let r = parse_line(&line_str).unwrap();
         assert_eq!(r.bytes_sent, line.bytes_sent)
     }
 
     #[test]
     fn accepts_large_byte_counts() {
         let line = LogLine {
-            bytes_sent: "1000000000000".into(),
+            bytes_sent: "1000000000000",
             ..Default::default()
         };
-        let r = parse_line(&line.as_string()).unwrap();
+        let line_str = line.as_string();
+        let r = parse_line(&line_str).unwrap();
         assert_eq!(r.bytes_sent, line.bytes_sent);
     }
 
     #[test]
     fn accepts_http_3() {
         let line = LogLine {
-            protocol: "HTTP/3".into(),
+            protocol: "HTTP/3",
             ..Default::default()
         };
-        let r = parse_line(&line.as_string()).unwrap();
+        let line_str = line.as_string();
+        let r = parse_line(&line_str).unwrap();
         assert_eq!(r.protocol, line.protocol)
     }
 
@@ -215,90 +215,99 @@ mod parse_line_tests {
     #[test]
     fn accepts_ipv6() {
         let line = LogLine {
-            remote_address: "2001:db8::1".into(),
+            remote_address: "2001:db8::1",
             ..Default::default()
         };
-        let r = parse_line(&line.as_string()).unwrap();
+        let line_str = line.as_string();
+        let r = parse_line(&line_str).unwrap();
         assert_eq!(r.remote_address, line.remote_address)
     }
 
     #[test]
     fn accepts_ipv6_ipv4_mapped() {
         let line = LogLine {
-            remote_address: "::ffff:192.168.1.1".into(),
+            remote_address: "::ffff:192.168.1.1",
             ..Default::default()
         };
-        let r = parse_line(&line.as_string()).unwrap();
+        let line_str = line.as_string();
+        let r = parse_line(&line_str).unwrap();
         assert_eq!(r.remote_address, line.remote_address)
     }
 
     #[test]
     fn accepts_ipv6_zone_scoped() {
         let line = LogLine {
-            remote_address: "fe80::1%eth0".into(),
+            remote_address: "fe80::1%eth0",
             ..Default::default()
         };
-        let r = parse_line(&line.as_string()).unwrap();
+        let line_str = line.as_string();
+        let r = parse_line(&line_str).unwrap();
         assert_eq!(r.remote_address, line.remote_address)
     }
 
     #[test]
     fn accepts_simple_query_string() {
         let line = LogLine {
-            path: "/api/v1/items?page=2".into(),
+            path: "/api/v1/items?page=2",
             ..Default::default()
         };
-        let r = parse_line(&line.as_string()).unwrap();
+        let line_str = line.as_string();
+        let r = parse_line(&line_str).unwrap();
         assert_eq!(r.path, line.path)
     }
 
     #[test]
     fn accepts_complex_query_string() {
         let line = LogLine {
-            path: "/api/v1/items?page=2&foo=bar&user=@me&~group=|bar".into(),
+            path: "/api/v1/items?page=2&foo=bar&user=@me&~group=|bar",
             ..Default::default()
         };
-        let r = parse_line(&line.as_string()).unwrap();
+        let line_str = line.as_string();
+        let r = parse_line(&line_str).unwrap();
         assert_eq!(r.path, line.path)
     }
 
     #[test]
     fn accepts_common_url_chars_dash() {
         let line = LogLine {
-            path: "/files/hello-world".into(),
+            path: "/files/hello-world",
             ..Default::default()
         };
-        let r = parse_line(&line.as_string()).unwrap();
+        let line_str = line.as_string();
+        let r = parse_line(&line_str).unwrap();
         assert_eq!(r.path, line.path)
     }
 
     #[test]
     fn accepts_common_url_chars_url_encode() {
         let line = LogLine {
-            path: "/files/a%20b.txt".into(),
+            path: "/files/a%20b.txt",
             ..Default::default()
         };
-        let r = parse_line(&line.as_string()).unwrap();
+        let line_str = line.as_string();
+        let r = parse_line(&line_str).unwrap();
         assert_eq!(r.path, line.path)
     }
 
     #[test]
     fn accepts_iso_like_timestamps() {
         let line = LogLine {
-            timestamp: "2026-11-15T08:08:19.12345Z".into(),
+            timestamp: "2026-11-15T08:08:19.12345Z",
             ..Default::default()
         };
-        let r = parse_line(&line.as_string()).unwrap();
+        let line_str = line.as_string();
+        let r = parse_line(&line_str).unwrap();
         assert_eq!(r.timestamp, line.timestamp)
     }
 
     #[test]
     fn accepts_empty_quote_user_aqgent() {
         let line = LogLine {
-            user_agent: "".into(),
+            user_agent: "",
             ..Default::default()
         };
-        let r = parse_line(&line.as_string()).unwrap();
+        let line_str = line.as_string();
+        let r = parse_line(&line_str).unwrap();
         assert_eq!(r.user_agent, line.user_agent)
     }
 }
@@ -327,7 +336,7 @@ mod validate_line_tests {
     #[test]
     fn invalid_ipv4_all_octets() {
         let line = LogLine {
-            remote_address: "999.999.999.999".into(),
+            remote_address: "999.999.999.999",
             ..Default::default()
         };
         let err = validate_line(&line.as_raw_parsed()).unwrap_err();
@@ -339,7 +348,7 @@ mod validate_line_tests {
     #[test]
     fn invalid_ipv4_one_octet() {
         let line = LogLine {
-            remote_address: "256.1.1.1".into(),
+            remote_address: "256.1.1.1",
             ..Default::default()
         };
         let err = validate_line(&line.as_raw_parsed()).unwrap_err();
@@ -351,7 +360,7 @@ mod validate_line_tests {
     #[test]
     fn invalid_status_not_int() {
         let line = LogLine {
-            status: "20x".into(),
+            status: "20x",
             ..Default::default()
         };
         let err = validate_line(&line.as_raw_parsed()).unwrap_err();
@@ -363,7 +372,7 @@ mod validate_line_tests {
     #[test]
     fn invalid_status_too_small() {
         let line = LogLine {
-            status: "99".into(),
+            status: "99",
             ..Default::default()
         };
         let err = validate_line(&line.as_raw_parsed()).unwrap_err();
@@ -375,7 +384,7 @@ mod validate_line_tests {
     #[test]
     fn invalid_status_too_big() {
         let line = LogLine {
-            status: "999".into(),
+            status: "999",
             ..Default::default()
         };
         let err = validate_line(&line.as_raw_parsed()).unwrap_err();
@@ -387,7 +396,7 @@ mod validate_line_tests {
     #[test]
     fn invalid_bytes_sent_negative() {
         let line = LogLine {
-            bytes_sent: "-1".into(),
+            bytes_sent: "-1",
             ..Default::default()
         };
         let err = validate_line(&line.as_raw_parsed()).unwrap_err();
@@ -399,7 +408,7 @@ mod validate_line_tests {
     #[test]
     fn invalid_response_time_word() {
         let line = LogLine {
-            response_time_ms: "slow".into(),
+            response_time_ms: "slow",
             ..Default::default()
         };
         let err = validate_line(&line.as_raw_parsed()).unwrap_err();
@@ -411,7 +420,7 @@ mod validate_line_tests {
     #[test]
     fn invalid_response_time_semver() {
         let line = LogLine {
-            response_time_ms: "1.2.3".into(),
+            response_time_ms: "1.2.3",
             ..Default::default()
         };
         let err = validate_line(&line.as_raw_parsed()).unwrap_err();
@@ -423,7 +432,7 @@ mod validate_line_tests {
     #[test]
     fn invalid_response_time_negative() {
         let line = LogLine {
-            response_time_ms: "-1.1".into(),
+            response_time_ms: "-1.1",
             ..Default::default()
         };
         let err = validate_line(&line.as_raw_parsed()).unwrap_err();
@@ -435,7 +444,7 @@ mod validate_line_tests {
     #[test]
     fn invalid_method() {
         let line = LogLine {
-            method: "FLY".into(),
+            method: "FLY",
             ..Default::default()
         };
         let err = validate_line(&line.as_raw_parsed()).unwrap_err();
