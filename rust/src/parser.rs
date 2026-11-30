@@ -341,7 +341,6 @@ mod validate_line_tests {
         };
         let err = validate_line(&line.as_raw_parsed()).unwrap_err();
 
-        println!("{}", err);
         assert!(err.contains("invalid remote address"))
     }
 
@@ -353,7 +352,6 @@ mod validate_line_tests {
         };
         let err = validate_line(&line.as_raw_parsed()).unwrap_err();
 
-        println!("{}", err);
         assert!(err.contains("invalid remote address"))
     }
 
@@ -365,7 +363,6 @@ mod validate_line_tests {
         };
         let err = validate_line(&line.as_raw_parsed()).unwrap_err();
 
-        println!("{}", err);
         assert!(err.contains("invalid status"))
     }
 
@@ -377,7 +374,6 @@ mod validate_line_tests {
         };
         let err = validate_line(&line.as_raw_parsed()).unwrap_err();
 
-        println!("{}", err);
         assert!(err.contains("invalid status"))
     }
 
@@ -389,7 +385,6 @@ mod validate_line_tests {
         };
         let err = validate_line(&line.as_raw_parsed()).unwrap_err();
 
-        println!("{}", err);
         assert!(err.contains("invalid status"))
     }
 
@@ -401,7 +396,6 @@ mod validate_line_tests {
         };
         let err = validate_line(&line.as_raw_parsed()).unwrap_err();
 
-        println!("{}", err);
         assert!(err.contains("invalid bytes sent"))
     }
 
@@ -413,7 +407,6 @@ mod validate_line_tests {
         };
         let err = validate_line(&line.as_raw_parsed()).unwrap_err();
 
-        println!("{}", err);
         assert!(err.contains("invalid response time"))
     }
 
@@ -425,7 +418,6 @@ mod validate_line_tests {
         };
         let err = validate_line(&line.as_raw_parsed()).unwrap_err();
 
-        println!("{}", err);
         assert!(err.contains("invalid response time"))
     }
 
@@ -437,7 +429,6 @@ mod validate_line_tests {
         };
         let err = validate_line(&line.as_raw_parsed()).unwrap_err();
 
-        println!("{}", err);
         assert!(err.contains("invalid response time"))
     }
 
@@ -449,7 +440,6 @@ mod validate_line_tests {
         };
         let err = validate_line(&line.as_raw_parsed()).unwrap_err();
 
-        println!("{}", err);
         assert!(err.contains("invalid method"))
     }
 }
