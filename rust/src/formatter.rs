@@ -3,10 +3,10 @@ use std::collections::BTreeMap;
 use crate::types::{Format, Output, RouteCount};
 use serde_json::Result;
 
-pub fn format_output(output: Output, format: Format) -> Result<String> {
+pub fn format_output(output: Output, format: Format, num_routes: usize) -> Result<String> {
     match format {
         Format::Json => serde_json::to_string(&output),
-        Format::Text => Ok(get_text_output(&output)),
+        Format::Text => Ok(get_text_output(&output, num_routes)),
     }
 }
 
@@ -29,7 +29,7 @@ fn comma(i: usize) -> String {
     out
 }
 
-fn get_text_output(output: &Output) -> String {
+fn get_text_output(output: &Output, num_routes: usize) -> String {
     format!(
         r#"=== LogRiff Summary ===
 Lines Processed : {}
@@ -61,7 +61,7 @@ Max             : {:.2} ms
         output.latency_ms.p95,
         output.latency_ms.max,
         format_status_codes_text(&output.status_codes, output.summary.matched_lines),
-        output.top_routes.len(),
+        num_routes,
         format_top_routes_text(&output.top_routes)
     )
 }
@@ -176,7 +176,7 @@ mod test_format_output {
                 },
             ],
         };
-        let r = format_output(o, Format::Json).unwrap();
+        let r = format_output(o, Format::Json, 5).unwrap();
         assert_eq!(r, r#"{"summary":{"total_lines":5,"matched_lines":5,"error_lines":0},"traffic":{"total_bytes":9330},"latency_ms":{"min":0.8,"mean":62.56,"p95":185.56,"max":210.6},"status_codes":{"200":2,"304":1,"401":1,"500":1},"top_routes":[{"path":"/api/v1/auth/login","count":1},{"path":"/api/v1/health","count":1},{"path":"/api/v1/items/4912","count":1},{"path":"/api/v1/sessions/current","count":1},{"path":"/assets/main.css","count":1}]}"#.to_string())
     }
 
@@ -198,7 +198,7 @@ mod test_format_output {
             status_codes: BTreeMap::from([]),
             top_routes: vec![],
         };
-        let r = format_output(o, Format::Json).unwrap();
+        let r = format_output(o, Format::Json, 5).unwrap();
         assert_eq!(r, r#"{"summary":{"total_lines":0,"matched_lines":0,"error_lines":0},"traffic":{"total_bytes":0},"latency_ms":{"min":0.0,"mean":0.0,"p95":0.0,"max":0.0},"status_codes":{},"top_routes":[]}"#.to_string())
     }
 
@@ -246,7 +246,7 @@ mod test_format_output {
                 },
             ],
         };
-        let r = format_output(o, Format::Text).unwrap();
+        let r = format_output(o, Format::Text, 5).unwrap();
         let expected = r#"=== LogRiff Summary ===
 Lines Processed : 5
 Matched Records : 5
@@ -296,7 +296,7 @@ Max             : 210.60 ms
             status_codes: BTreeMap::from([]),
             top_routes: vec![],
         };
-        let r = format_output(o, Format::Text).unwrap();
+        let r = format_output(o, Format::Text, 5).unwrap();
         let expected = r#"=== LogRiff Summary ===
 Lines Processed : 0
 Matched Records : 0
@@ -314,7 +314,7 @@ Max             : 0.00 ms
 --- Status Codes ---
 
 
---- Top Routes (Top 0) ---
+--- Top Routes (Top 5) ---
 
 ========================"#
             .to_string();
@@ -339,7 +339,7 @@ Max             : 0.00 ms
             status_codes: BTreeMap::from([("500".into(), 1)]),
             top_routes: vec![],
         };
-        let r = format_output(o, Format::Text).unwrap();
+        let r = format_output(o, Format::Text, 5).unwrap();
         assert!(r.contains("500 :       1 (50.00%)"));
     }
 }
