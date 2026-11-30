@@ -34,7 +34,7 @@ fn parse_min_duration(s: &str) -> Result<f64, String> {
     Ok(n)
 }
 
-#[derive(Parser, Debug)]
+#[derive(Parser, Debug, PartialEq)]
 #[command(about, long_about = None)]
 pub struct Args {
     #[arg(
@@ -302,5 +302,29 @@ mod cli_tests {
     fn multiple_positionals() {
         let err = Args::try_parse_from(["logriff", "pos1", "pos2"]).unwrap_err();
         assert_eq!(err.kind(), clap::error::ErrorKind::UnknownArgument)
+    }
+}
+
+#[cfg(test)]
+mod validate_args_tests {
+    use clap::Parser;
+
+    use super::{validate_args, Args};
+
+    #[test]
+    fn defaults_match_cli() {
+        assert_eq!(Args::try_parse_from(["logriff"]).unwrap(), Args::default(),)
+    }
+
+    #[test]
+    fn reject_inverted_status_range() {
+        let args = Args {
+            status_min: Some(500),
+            status_max: Some(100),
+            ..Default::default()
+        };
+        assert!(validate_args(&args)
+            .unwrap_err()
+            .contains("cannot be greater"));
     }
 }
