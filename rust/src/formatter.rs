@@ -3,10 +3,10 @@ use std::collections::BTreeMap;
 use crate::types::{Format, Output, RouteCount};
 use serde_json::Result;
 
-pub fn format_output(output: Output, format: Format) -> Result<String> {
+pub fn format_output(output: Output, format: Format, num_routes: usize) -> Result<String> {
     match format {
         Format::Json => serde_json::to_string(&output),
-        Format::Text => Ok(get_text_output(&output)),
+        Format::Text => Ok(get_text_output(&output, num_routes)),
     }
 }
 
@@ -29,7 +29,7 @@ fn comma(i: usize) -> String {
     out
 }
 
-fn get_text_output(output: &Output) -> String {
+fn get_text_output(output: &Output, num_routes: usize) -> String {
     format!(
         r#"=== LogRiff Summary ===
 Lines Processed : {}
@@ -60,26 +60,28 @@ Max             : {:.2} ms
         output.latency_ms.mean,
         output.latency_ms.p95,
         output.latency_ms.max,
-        format_status_codes_text(&output.status_codes, &output.summary.total_lines),
-        output.top_routes.len(),
+        format_status_codes_text(&output.status_codes, output.summary.matched_lines),
+        num_routes,
         format_top_routes_text(&output.top_routes)
     )
 }
 
-fn format_status_codes_text(status_codes: &BTreeMap<String, usize>, total: &usize) -> String {
+fn format_status_codes_text(status_codes: &BTreeMap<String, usize>, matched: usize) -> String {
     if status_codes.is_empty() {
-        return "".into();
+        return String::new();
     }
-    let mut out: Vec<String> = vec![];
-    for (status_code, count) in status_codes {
-        out.push(format!(
-            "{} : {:7} ({:5.2}%)",
-            status_code,
-            count,
-            (*count as f64 / *total as f64) * 100.0
-        ))
-    }
-    out.join("\n")
+    status_codes
+        .iter()
+        .map(|(code, count)| {
+            let pct = if matched == 0 {
+                0.0
+            } else {
+                *count as f64 / matched as f64 * 100.0
+            };
+            format!("{code} : {:>7} ({pct:5.2}%)", comma(*count))
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 fn format_top_routes_text(top_routes: &[RouteCount]) -> String {
@@ -103,21 +105,13 @@ mod test_comma {
     use super::comma;
 
     #[test]
-    fn test_1m() {
-        let r = comma(1000000);
-        assert_eq!(r, "1,000,000".to_string())
-    }
-
-    #[test]
-    fn test_6_digits() {
-        let r = comma(100000);
-        assert_eq!(r, "100,000".to_string())
-    }
-
-    #[test]
-    fn test_no_commas() {
-        let r = comma(100);
-        assert_eq!(r, "100".to_string())
+    fn comma_boundaries() {
+        assert_eq!(comma(0), "0");
+        assert_eq!(comma(999), "999");
+        assert_eq!(comma(1000), "1,000");
+        assert_eq!(comma(10000), "10,000");
+        assert_eq!(comma(100000), "100,000");
+        assert_eq!(comma(1_000_000), "1,000,000");
     }
 }
 
@@ -174,8 +168,8 @@ mod test_format_output {
                 },
             ],
         };
-        let r = format_output(o, Format::Json).unwrap();
-        assert_eq!(r, r#"{"summary":{"total_lines":5,"matched_lines":5,"error_lines":0},"traffic":{"total_bytes":9330},"latency_ms":{"min":0.8,"mean":62.56,"p95":185.56,"max":210.6},"status_codes":{"200":2,"304":1,"401":1,"500":1},"top_routes":[{"path":"/api/v1/auth/login","count":1},{"path":"/api/v1/health","count":1},{"path":"/api/v1/items/4912","count":1},{"path":"/api/v1/sessions/current","count":1},{"path":"/assets/main.css","count":1}]}"#.to_string())
+        let r = format_output(o, Format::Json, 5).unwrap();
+        assert_eq!(r, r#"{"summary":{"total_lines":5,"matched_lines":5,"error_lines":0},"traffic":{"total_bytes":9330},"latency_ms":{"min":0.80,"mean":62.56,"p95":185.56,"max":210.60},"status_codes":{"200":2,"304":1,"401":1,"500":1},"top_routes":[{"path":"/api/v1/auth/login","count":1},{"path":"/api/v1/health","count":1},{"path":"/api/v1/items/4912","count":1},{"path":"/api/v1/sessions/current","count":1},{"path":"/assets/main.css","count":1}]}"#.to_string())
     }
 
     #[test]
@@ -196,8 +190,8 @@ mod test_format_output {
             status_codes: BTreeMap::from([]),
             top_routes: vec![],
         };
-        let r = format_output(o, Format::Json).unwrap();
-        assert_eq!(r, r#"{"summary":{"total_lines":0,"matched_lines":0,"error_lines":0},"traffic":{"total_bytes":0},"latency_ms":{"min":0.0,"mean":0.0,"p95":0.0,"max":0.0},"status_codes":{},"top_routes":[]}"#.to_string())
+        let r = format_output(o, Format::Json, 5).unwrap();
+        assert_eq!(r, r#"{"summary":{"total_lines":0,"matched_lines":0,"error_lines":0},"traffic":{"total_bytes":0},"latency_ms":{"min":0.00,"mean":0.00,"p95":0.00,"max":0.00},"status_codes":{},"top_routes":[]}"#.to_string())
     }
 
     #[test]
@@ -244,7 +238,7 @@ mod test_format_output {
                 },
             ],
         };
-        let r = format_output(o, Format::Text).unwrap();
+        let r = format_output(o, Format::Text, 5).unwrap();
         let expected = r#"=== LogRiff Summary ===
 Lines Processed : 5
 Matched Records : 5
@@ -294,7 +288,7 @@ Max             : 210.60 ms
             status_codes: BTreeMap::from([]),
             top_routes: vec![],
         };
-        let r = format_output(o, Format::Text).unwrap();
+        let r = format_output(o, Format::Text, 5).unwrap();
         let expected = r#"=== LogRiff Summary ===
 Lines Processed : 0
 Matched Records : 0
@@ -312,13 +306,32 @@ Max             : 0.00 ms
 --- Status Codes ---
 
 
---- Top Routes (Top 0) ---
+--- Top Routes (Top 5) ---
 
 ========================"#
             .to_string();
         assert_eq!(r, expected)
     }
-}
 
-#[cfg(test)]
-mod test_text_format {}
+    #[test]
+    fn status_percentages_use_matched_not_total() {
+        let o = Output {
+            summary: Summary {
+                total_lines: 10,
+                matched_lines: 2,
+                error_lines: 8,
+            },
+            traffic: Traffic { total_bytes: 0 },
+            latency_ms: Latency {
+                min: 0.0,
+                mean: 0.0,
+                p95: 0.0,
+                max: 0.0,
+            },
+            status_codes: BTreeMap::from([("500".into(), 1)]),
+            top_routes: vec![],
+        };
+        let r = format_output(o, Format::Text, 5).unwrap();
+        assert!(r.contains("500 :       1 (50.00%)"));
+    }
+}

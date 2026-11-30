@@ -1,4 +1,4 @@
-use crate::types::{Format, HttpVerb};
+use crate::types::{Filters, Format, HttpVerb};
 use clap::Parser;
 
 pub fn validate_args(args: &Args) -> Result<(), String> {
@@ -13,16 +13,16 @@ pub fn validate_args(args: &Args) -> Result<(), String> {
     Ok(())
 }
 
-fn parse_http_status(s: &str) -> Result<usize, String> {
-    let n: usize = s.parse().map_err(|_| format!("invalid status: {s}"))?;
+fn parse_http_status(s: &str) -> Result<u16, String> {
+    let n: u16 = s.parse().map_err(|_| format!("invalid status: {s}"))?;
     if !(100..=599).contains(&n) {
         return Err(format!("invalid status: {s}"));
     }
     Ok(n)
 }
 
-fn parse_min_duration(s: &str) -> Result<f32, String> {
-    let n: f32 = s
+fn parse_min_duration(s: &str) -> Result<f64, String> {
+    let n: f64 = s
         .parse()
         .map_err(|_| format!("invalid min-duration: {s}"))?;
     if n < 0.0 {
@@ -34,7 +34,7 @@ fn parse_min_duration(s: &str) -> Result<f32, String> {
     Ok(n)
 }
 
-#[derive(Parser, Debug)]
+#[derive(Parser, Debug, PartialEq)]
 #[command(about, long_about = None)]
 pub struct Args {
     #[arg(
@@ -43,7 +43,7 @@ pub struct Args {
         value_parser = parse_http_status,
         help = "Keep records with status >= MIN."
     )]
-    pub status_min: Option<usize>,
+    pub status_min: Option<u16>,
 
     #[arg(
         short = 'e',
@@ -51,7 +51,7 @@ pub struct Args {
         value_parser = parse_http_status,
         help = "Keep records with status <= MAX."
     )]
-    pub status_max: Option<usize>,
+    pub status_max: Option<u16>,
 
     #[arg(
         short,
@@ -74,7 +74,7 @@ pub struct Args {
         value_parser = parse_min_duration,
         help = "Keep records with response time >= duration."
     )]
-    pub min_duration: Option<f32>,
+    pub min_duration: Option<f64>,
 
     #[arg(
         short = 'n',
@@ -115,6 +115,18 @@ impl Default for Args {
             format: Format::Text,
             strict: false,
             file: "-".into(),
+        }
+    }
+}
+
+impl From<&Args> for Filters {
+    fn from(args: &Args) -> Self {
+        Self {
+            status_min: args.status_min,
+            status_max: args.status_max,
+            method: args.method,
+            path_prefix: args.path_prefix.clone(),
+            min_duration: args.min_duration,
         }
     }
 }
@@ -302,5 +314,29 @@ mod cli_tests {
     fn multiple_positionals() {
         let err = Args::try_parse_from(["logriff", "pos1", "pos2"]).unwrap_err();
         assert_eq!(err.kind(), clap::error::ErrorKind::UnknownArgument)
+    }
+}
+
+#[cfg(test)]
+mod validate_args_tests {
+    use clap::Parser;
+
+    use super::{validate_args, Args};
+
+    #[test]
+    fn defaults_match_cli() {
+        assert_eq!(Args::try_parse_from(["logriff"]).unwrap(), Args::default(),)
+    }
+
+    #[test]
+    fn reject_inverted_status_range() {
+        let args = Args {
+            status_min: Some(500),
+            status_max: Some(100),
+            ..Default::default()
+        };
+        assert!(validate_args(&args)
+            .unwrap_err()
+            .contains("cannot be greater"));
     }
 }

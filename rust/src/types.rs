@@ -1,5 +1,6 @@
 use clap::ValueEnum;
 use serde::{Deserialize, Serialize};
+use serde_json::value::RawValue;
 use std::{
     collections::{BTreeMap, HashMap},
     fmt, io,
@@ -29,45 +30,34 @@ impl FromStr for HttpVerb {
     type Err = String;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
-        match s.to_ascii_uppercase().as_str() {
-            "CONNECT" => Ok(Self::Connect),
-            "DELETE" => Ok(Self::Delete),
-            "GET" => Ok(Self::Get),
-            "HEAD" => Ok(Self::Head),
-            "OPTIONS" => Ok(Self::Options),
-            "PATCH" => Ok(Self::Patch),
-            "POST" => Ok(Self::Post),
-            "PUT" => Ok(Self::Put),
-            "TRACE" => Ok(Self::Trace),
-            _ => Err(format!("unknown HTTP verb: '{s}'")),
-        }
+        <Self as clap::ValueEnum>::from_str(s, true)
     }
 }
 
 #[derive(Debug)]
-pub struct ParsedLine {
-    pub remote_address: String,
-    pub timestamp: String,
+pub struct ParsedLine<'a> {
+    pub remote_address: &'a str,
+    pub timestamp: &'a str,
     pub method: HttpVerb,
-    pub path: String,
-    pub protocol: String,
-    pub status: usize,
+    pub path: &'a str,
+    pub protocol: &'a str,
+    pub status: u16,
     pub bytes_sent: usize,
-    pub response_time_ms: f32,
-    pub user_agent: String,
+    pub response_time_ms: f64,
+    pub user_agent: &'a str,
 }
 
 #[derive(Debug)]
-pub struct RawParsedLine {
-    pub remote_address: String,
-    pub timestamp: String,
-    pub method: String,
-    pub path: String,
-    pub protocol: String,
-    pub status: String,
-    pub bytes_sent: String,
-    pub response_time_ms: String,
-    pub user_agent: String,
+pub struct RawParsedLine<'a> {
+    pub remote_address: &'a str,
+    pub timestamp: &'a str,
+    pub method: &'a str,
+    pub path: &'a str,
+    pub protocol: &'a str,
+    pub status: &'a str,
+    pub bytes_sent: &'a str,
+    pub response_time_ms: &'a str,
+    pub user_agent: &'a str,
 }
 
 #[derive(Debug)]
@@ -108,15 +98,9 @@ pub struct Stats {
     pub matched: usize,
     pub error: usize,
     pub bytes_volume: usize,
-    pub response_times: Vec<f32>,
-    pub status_codes: HashMap<usize, usize>,
+    pub response_times: Vec<f64>,
+    pub status_codes: HashMap<u16, usize>,
     pub route_distribution: HashMap<String, usize>,
-}
-
-impl Stats {
-    pub fn new() -> Self {
-        Default::default()
-    }
 }
 
 #[derive(Debug, PartialEq, Serialize, Deserialize)]
@@ -140,16 +124,45 @@ pub struct Traffic {
     pub total_bytes: usize,
 }
 
-#[derive(Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, PartialEq, Deserialize)]
 pub struct Latency {
-    pub min: f32,
-    pub mean: f32,
-    pub p95: f32,
-    pub max: f32,
+    pub min: f64,
+    pub mean: f64,
+    pub p95: f64,
+    pub max: f64,
+}
+
+fn fixed2<E: serde::ser::Error>(x: f64) -> Result<Box<RawValue>, E> {
+    RawValue::from_string(format!("{x:.2}")).map_err(E::custom)
+}
+
+impl Serialize for Latency {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeMap;
+
+        let mut map = serializer.serialize_map(Some(4))?;
+        map.serialize_entry("min", &fixed2::<S::Error>(self.min)?)?;
+        map.serialize_entry("mean", &fixed2::<S::Error>(self.mean)?)?;
+        map.serialize_entry("p95", &fixed2::<S::Error>(self.p95)?)?;
+        map.serialize_entry("max", &fixed2::<S::Error>(self.max)?)?;
+        map.end()
+    }
 }
 
 #[derive(Debug, PartialEq, Serialize, Deserialize)]
 pub struct RouteCount {
     pub path: String,
     pub count: usize,
+}
+
+#[derive(Clone, Default)]
+pub struct Filters {
+    pub status_min: Option<u16>,
+    pub status_max: Option<u16>,
+    pub method: Option<HttpVerb>,
+    pub path_prefix: Option<String>,
+    pub min_duration: Option<f64>,
 }
