@@ -29,18 +29,7 @@ impl FromStr for HttpVerb {
     type Err = String;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
-        match s.to_ascii_uppercase().as_str() {
-            "CONNECT" => Ok(Self::Connect),
-            "DELETE" => Ok(Self::Delete),
-            "GET" => Ok(Self::Get),
-            "HEAD" => Ok(Self::Head),
-            "OPTIONS" => Ok(Self::Options),
-            "PATCH" => Ok(Self::Patch),
-            "POST" => Ok(Self::Post),
-            "PUT" => Ok(Self::Put),
-            "TRACE" => Ok(Self::Trace),
-            _ => Err(format!("unknown HTTP verb: '{s}'")),
-        }
+        <Self as clap::ValueEnum>::from_str(s, true)
     }
 }
 
