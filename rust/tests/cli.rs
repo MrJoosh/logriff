@@ -122,3 +122,16 @@ fn invalid_status_code_filter_range() {
     assert_eq!(stdout, "");
     assert!(stderr.contains("cannot be greater"));
 }
+
+#[test]
+fn filtered_status_percentage_denominator() {
+    let input: &str = r#"192.168.1.10 - - [06/Nov/2026:08:12:01 +0000] "GET /api/v1/health HTTP/1.1" 200 42 1.2 "Go-http-client/1.1"
+10.0.0.5 - - [06/Nov/2026:08:12:02 +0000] "POST /api/v1/auth/login HTTP/1.1" 500 128 85.4 "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"
+192.168.1.15 - - [06/Nov/2026:08:12:03 +0000] "GET /api/v1/items/4912 HTTP/2.0" 200 8920 14.8 "curl/8.1.2"
+"#;
+    let (rc, stdout, stderr) = run(&["-s", "500"], input);
+    assert_eq!(rc, 0);
+    assert!(stdout.contains("Matched Records : 1"));
+    assert!(stdout.contains("500 :       1 (100.00%)"));
+    assert_eq!(stderr, "");
+}
