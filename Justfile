@@ -87,5 +87,5 @@ distclean: clean
 
 # Run the cross-language integration script.
 [group('integration')]
-integration:
-    ./tests/integration_test.sh
+integration *args:
+    ./tests/integration_test.sh {{args}}
