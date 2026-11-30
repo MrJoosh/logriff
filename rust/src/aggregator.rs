@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use crate::types::{Latency, Output, RouteCount, Stats, Summary, Traffic};
 
-pub fn aggregate(stats: &Stats, num_routes: &usize) -> Output {
+pub fn aggregate(stats: &Stats, num_routes: usize) -> Output {
     // Calculate latency values
     let min = stats
         .response_times
@@ -41,7 +41,7 @@ pub fn aggregate(stats: &Stats, num_routes: &usize) -> Output {
             b.count.cmp(&a.count)
         }
     });
-    top_routes.truncate(*num_routes);
+    top_routes.truncate(num_routes);
 
     Output {
         summary: Summary {
@@ -158,7 +158,7 @@ mod test_aggregate {
                 },
             ],
         };
-        let got = aggregate(&stats, &5);
+        let got = aggregate(&stats, 5);
         assert_eq!(got, want)
     }
 
@@ -191,7 +191,7 @@ mod test_aggregate {
             status_codes: BTreeMap::from([]),
             top_routes: vec![],
         };
-        let got = aggregate(&stats, &5);
+        let got = aggregate(&stats, 5);
         assert_eq!(got, want)
     }
 
@@ -241,7 +241,7 @@ mod test_aggregate {
                 },
             ],
         };
-        let got = aggregate(&stats, &5);
+        let got = aggregate(&stats, 5);
         assert_eq!(got, want)
     }
 
@@ -291,7 +291,7 @@ mod test_aggregate {
                 },
             ],
         };
-        let got = aggregate(&stats, &5);
+        let got = aggregate(&stats, 5);
         assert_eq!(got, want)
     }
 
@@ -331,7 +331,7 @@ mod test_aggregate {
                 count: 3,
             }],
         };
-        let got = aggregate(&stats, &1);
+        let got = aggregate(&stats, 1);
         assert_eq!(got, want)
     }
 }
