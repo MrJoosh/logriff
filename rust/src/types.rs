@@ -163,3 +163,12 @@ pub struct RouteCount {
     pub path: String,
     pub count: usize,
 }
+
+#[derive(Clone, Default)]
+pub struct Filters {
+    pub status_min: Option<u16>,
+    pub status_max: Option<u16>,
+    pub method: Option<HttpVerb>,
+    pub path_prefix: Option<String>,
+    pub min_duration: Option<f64>,
+}

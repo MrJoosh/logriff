@@ -1,4 +1,4 @@
-use crate::types::{Format, HttpVerb};
+use crate::types::{Filters, Format, HttpVerb};
 use clap::Parser;
 
 pub fn validate_args(args: &Args) -> Result<(), String> {
@@ -115,6 +115,18 @@ impl Default for Args {
             format: Format::Text,
             strict: false,
             file: "-".into(),
+        }
+    }
+}
+
+impl From<&Args> for Filters {
+    fn from(args: &Args) -> Self {
+        Self {
+            status_min: args.status_min,
+            status_max: args.status_max,
+            method: args.method,
+            path_prefix: args.path_prefix.clone(),
+            min_duration: args.min_duration,
         }
     }
 }

@@ -1,7 +1,7 @@
 use crate::cli::Args;
 use crate::matcher::match_line;
 use crate::parser::{parse_line, validate_line};
-use crate::types::{ParseError, Stats};
+use crate::types::{Filters, ParseError, Stats};
 use std::fs::File;
 use std::io::stdin;
 use std::io::BufRead;
@@ -17,6 +17,7 @@ pub fn generate_stats_from_path(path: &str, args: &Args) -> Result<Stats, ParseE
 pub fn generate_stats<R: BufRead>(mut reader: R, args: &Args) -> Result<Stats, ParseError> {
     let mut stats: Stats = Stats::new();
     let mut line: String = String::new();
+    let filters = Filters::from(args);
     loop {
         line.clear();
         let bytes_read = reader.read_line(&mut line)?;
@@ -52,7 +53,7 @@ pub fn generate_stats<R: BufRead>(mut reader: R, args: &Args) -> Result<Stats, P
                 continue;
             }
         };
-        if !match_line(&parsed, args) {
+        if !match_line(&parsed, &filters) {
             continue;
         }
         stats.matched += 1;
