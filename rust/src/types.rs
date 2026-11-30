@@ -1,5 +1,6 @@
 use clap::ValueEnum;
 use serde::{Deserialize, Serialize};
+use serde_json::value::RawValue;
 use std::{
     collections::{BTreeMap, HashMap},
     fmt, io,
@@ -129,12 +130,32 @@ pub struct Traffic {
     pub total_bytes: usize,
 }
 
-#[derive(Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, PartialEq, Deserialize)]
 pub struct Latency {
     pub min: f64,
     pub mean: f64,
     pub p95: f64,
     pub max: f64,
+}
+
+fn fixed2<E: serde::ser::Error>(x: f64) -> Result<Box<RawValue>, E> {
+    RawValue::from_string(format!("{x:.2}")).map_err(E::custom)
+}
+
+impl Serialize for Latency {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeMap;
+
+        let mut map = serializer.serialize_map(Some(4))?;
+        map.serialize_entry("min", &fixed2::<S::Error>(self.min)?)?;
+        map.serialize_entry("mean", &fixed2::<S::Error>(self.mean)?)?;
+        map.serialize_entry("p95", &fixed2::<S::Error>(self.p95)?)?;
+        map.serialize_entry("max", &fixed2::<S::Error>(self.max)?)?;
+        map.end()
+    }
 }
 
 #[derive(Debug, PartialEq, Serialize, Deserialize)]

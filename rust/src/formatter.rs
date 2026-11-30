@@ -177,7 +177,7 @@ mod test_format_output {
             ],
         };
         let r = format_output(o, Format::Json, 5).unwrap();
-        assert_eq!(r, r#"{"summary":{"total_lines":5,"matched_lines":5,"error_lines":0},"traffic":{"total_bytes":9330},"latency_ms":{"min":0.8,"mean":62.56,"p95":185.56,"max":210.6},"status_codes":{"200":2,"304":1,"401":1,"500":1},"top_routes":[{"path":"/api/v1/auth/login","count":1},{"path":"/api/v1/health","count":1},{"path":"/api/v1/items/4912","count":1},{"path":"/api/v1/sessions/current","count":1},{"path":"/assets/main.css","count":1}]}"#.to_string())
+        assert_eq!(r, r#"{"summary":{"total_lines":5,"matched_lines":5,"error_lines":0},"traffic":{"total_bytes":9330},"latency_ms":{"min":0.80,"mean":62.56,"p95":185.56,"max":210.60},"status_codes":{"200":2,"304":1,"401":1,"500":1},"top_routes":[{"path":"/api/v1/auth/login","count":1},{"path":"/api/v1/health","count":1},{"path":"/api/v1/items/4912","count":1},{"path":"/api/v1/sessions/current","count":1},{"path":"/assets/main.css","count":1}]}"#.to_string())
     }
 
     #[test]
@@ -199,7 +199,7 @@ mod test_format_output {
             top_routes: vec![],
         };
         let r = format_output(o, Format::Json, 5).unwrap();
-        assert_eq!(r, r#"{"summary":{"total_lines":0,"matched_lines":0,"error_lines":0},"traffic":{"total_bytes":0},"latency_ms":{"min":0.0,"mean":0.0,"p95":0.0,"max":0.0},"status_codes":{},"top_routes":[]}"#.to_string())
+        assert_eq!(r, r#"{"summary":{"total_lines":0,"matched_lines":0,"error_lines":0},"traffic":{"total_bytes":0},"latency_ms":{"min":0.00,"mean":0.00,"p95":0.00,"max":0.00},"status_codes":{},"top_routes":[]}"#.to_string())
     }
 
     #[test]
