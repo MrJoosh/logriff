@@ -48,20 +48,57 @@ static LINE_RE: LazyLock<Regex> = LazyLock::new(|| {
     .expect("invalid log line regex")
 });
 
+const REMOTE_ADDR_IDX: usize = 1;
+const TIMESTAMP_IDX: usize = 2;
+const METHOD_IDX: usize = 3;
+const PATH_IDX: usize = 4;
+const PROTOCOL_IDX: usize = 5;
+const STATUS_IDX: usize = 6;
+const BYTES_SENT_IDX: usize = 7;
+const RESPONSE_TIME_IDX: usize = 8;
+const USER_AGENT_IDX: usize = 9;
+
 pub fn parse_line<'a>(line: &'a str) -> Result<RawParsedLine<'a>, String> {
     let caps = LINE_RE
         .captures(line)
         .ok_or_else(|| "failed to parse line".to_owned())?;
     Ok(RawParsedLine {
-        remote_address: caps.get(1).unwrap().as_str(),
-        timestamp: caps.get(2).unwrap().as_str(),
-        method: caps.get(3).unwrap().as_str(),
-        path: caps.get(4).unwrap().as_str(),
-        protocol: caps.get(5).unwrap().as_str(),
-        status: caps.get(6).unwrap().as_str(),
-        bytes_sent: caps.get(7).unwrap().as_str(),
-        response_time_ms: caps.get(8).unwrap().as_str(),
-        user_agent: caps.get(9).unwrap().as_str(),
+        remote_address: caps
+            .get(REMOTE_ADDR_IDX)
+            .expect("remote address capture group missing")
+            .as_str(),
+        timestamp: caps
+            .get(TIMESTAMP_IDX)
+            .expect("timestamp capture group missing")
+            .as_str(),
+        method: caps
+            .get(METHOD_IDX)
+            .expect("method capture group missing")
+            .as_str(),
+        path: caps
+            .get(PATH_IDX)
+            .expect("path capture group missing")
+            .as_str(),
+        protocol: caps
+            .get(PROTOCOL_IDX)
+            .expect("protocol capture group missing")
+            .as_str(),
+        status: caps
+            .get(STATUS_IDX)
+            .expect("status capture group missing")
+            .as_str(),
+        bytes_sent: caps
+            .get(BYTES_SENT_IDX)
+            .expect("bytes sent capture group missing")
+            .as_str(),
+        response_time_ms: caps
+            .get(RESPONSE_TIME_IDX)
+            .expect("response time capture group missing")
+            .as_str(),
+        user_agent: caps
+            .get(USER_AGENT_IDX)
+            .expect("user agent capture group missing")
+            .as_str(),
     })
 }
 
