@@ -1,30 +1,16 @@
 use crate::{cli::Args, types::ParsedLine};
 
 pub fn match_line(l: &ParsedLine, args: &Args) -> bool {
-    if let Some(status_min) = args.status_min {
-        if l.status < status_min {
-            return false;
-        }
-    }
-    if let Some(status_max) = args.status_max {
-        if l.status > status_max {
-            return false;
-        }
-    }
-    if !args.method.is_none() && l.method != args.method.unwrap() {
-        return false;
-    }
-    if let Some(path_prefix) = args.path_prefix.as_deref() {
-        if !l.path.starts_with(path_prefix) {
-            return false;
-        }
-    }
-    if let Some(min_duration) = args.min_duration {
-        if l.response_time_ms < min_duration {
-            return false;
-        }
-    }
-    true
+    args.status_min.is_none_or(|min| l.status >= min)
+        && args.status_max.is_none_or(|max| l.status <= max)
+        && args.method.is_none_or(|m| l.method == m)
+        && args
+            .path_prefix
+            .as_deref()
+            .is_none_or(|p| l.path.starts_with(p))
+        && args
+            .min_duration
+            .is_none_or(|min_duration| l.response_time_ms >= min_duration)
 }
 
 #[cfg(test)]
