@@ -29,7 +29,7 @@ fn main() -> ExitCode {
     if let Err(msg) = validate_args(&args) {
         eprintln!("{msg}");
         return ExitCode::FAILURE;
-    };
+    }
 
     let stats: Stats = match generate_stats_from_path(&args.file, &args) {
         Ok(stats) => stats,
@@ -50,8 +50,10 @@ fn main() -> ExitCode {
     let output: String = match format_output(output_data, args.format, args.top_routes) {
         Ok(output) => output,
         Err(err) => {
+            // Serialising this output cannot currently fail; if it ever does, treat it as an
+            // output/IO style failure.
             eprintln!("{}", err);
-            return ExitCode::from(99);
+            return ExitCode::from(2);
         }
     };
 
