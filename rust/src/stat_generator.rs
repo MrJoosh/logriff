@@ -15,7 +15,7 @@ pub fn generate_stats_from_path(path: &str, args: &Args) -> Result<Stats, ParseE
 }
 
 pub fn generate_stats<R: BufRead>(mut reader: R, args: &Args) -> Result<Stats, ParseError> {
-    let mut stats: Stats = Stats::new();
+    let mut stats: Stats = Stats::default();
     let mut line: String = String::new();
     let filters = Filters::from(args);
     loop {

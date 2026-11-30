@@ -103,12 +103,6 @@ pub struct Stats {
     pub route_distribution: HashMap<String, usize>,
 }
 
-impl Stats {
-    pub fn new() -> Self {
-        Default::default()
-    }
-}
-
 #[derive(Debug, PartialEq, Serialize, Deserialize)]
 pub struct Output {
     pub summary: Summary,
