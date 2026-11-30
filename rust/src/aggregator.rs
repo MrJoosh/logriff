@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use crate::types::{Latency, Output, RouteCount, Stats, Summary, Traffic};
 
-pub fn aggregate(stats: &Stats, num_routes: usize) -> Output {
+pub fn aggregate(mut stats: Stats, num_routes: usize) -> Output {
     // Calculate latency values
     let min = stats
         .response_times
@@ -17,7 +17,7 @@ pub fn aggregate(stats: &Stats, num_routes: usize) -> Output {
         .reduce(f64::max)
         .unwrap_or(0.0);
     let mean = mean(&stats.response_times);
-    let p95 = p95(&stats.response_times);
+    let p95 = p95(&mut stats.response_times);
 
     // Sort status and routes objects
     let status_codes: BTreeMap<String, usize> = stats
@@ -63,7 +63,7 @@ pub fn aggregate(stats: &Stats, num_routes: usize) -> Output {
     }
 }
 
-fn p95(v: &[f64]) -> f64 {
+fn p95(v: &mut [f64]) -> f64 {
     if v.is_empty() {
         return 0.0;
     }
@@ -78,18 +78,22 @@ fn p95(v: &[f64]) -> f64 {
     let k = r as usize;
     let f = r - k as f64;
 
-    let mut nums = v.to_vec();
-    nums.sort_unstable_by(f64::total_cmp);
+    let (_, kth, after) = v.select_nth_unstable_by(k, f64::total_cmp);
 
-    if f == 0.0 || k + 1 >= nums.len() || nums[k] == nums[k + 1] {
-        return nums[k];
+    if f == 0.0 || after.is_empty() {
+        return *kth;
     }
 
-    let delta = nums[k + 1] - nums[k];
+    let next = after.iter().copied().fold(f64::INFINITY, f64::min);
+    if next == *kth {
+        return *kth;
+    }
+
+    let delta = next - *kth;
     if delta.is_infinite() {
-        (1.0 - f) * nums[k] + f * nums[k + 1]
+        (1.0 - f) * *kth + f * next
     } else {
-        nums[k] + f * delta
+        *kth + f * delta
     }
 }
 
@@ -158,7 +162,7 @@ mod test_aggregate {
                 },
             ],
         };
-        let got = aggregate(&stats, 5);
+        let got = aggregate(stats, 5);
         assert_eq!(got, want)
     }
 
@@ -191,7 +195,7 @@ mod test_aggregate {
             status_codes: BTreeMap::from([]),
             top_routes: vec![],
         };
-        let got = aggregate(&stats, 5);
+        let got = aggregate(stats, 5);
         assert_eq!(got, want)
     }
 
@@ -241,7 +245,7 @@ mod test_aggregate {
                 },
             ],
         };
-        let got = aggregate(&stats, 5);
+        let got = aggregate(stats, 5);
         assert_eq!(got, want)
     }
 
@@ -291,7 +295,7 @@ mod test_aggregate {
                 },
             ],
         };
-        let got = aggregate(&stats, 5);
+        let got = aggregate(stats, 5);
         assert_eq!(got, want)
     }
 
@@ -331,7 +335,7 @@ mod test_aggregate {
                 count: 3,
             }],
         };
-        let got = aggregate(&stats, 1);
+        let got = aggregate(stats, 1);
         assert_eq!(got, want)
     }
 }
@@ -342,71 +346,71 @@ mod test_p95 {
 
     #[test]
     fn empty_input() {
-        let v: Vec<f64> = vec![];
-        let r = p95(&v);
+        let mut v: Vec<f64> = vec![];
+        let r = p95(&mut v);
         assert_eq!(r, 0.0)
     }
 
     #[test]
     fn single_element() {
-        let v: Vec<f64> = vec![42.5];
-        let r = p95(&v);
+        let mut v: Vec<f64> = vec![42.5];
+        let r = p95(&mut v);
         assert_eq!(r, 42.5)
     }
 
     #[test]
     fn two_elements() {
-        let v: Vec<f64> = vec![10.0, 20.0];
-        let r = p95(&v);
+        let mut v: Vec<f64> = vec![10.0, 20.0];
+        let r = p95(&mut v);
         assert_eq!(r, 19.5)
     }
 
     #[test]
     fn exact_index() {
-        let v: Vec<f64> = (0..=20).map(|x| x as f64).collect();
-        let r = p95(&v);
+        let mut v: Vec<f64> = (0..=20).map(|x| x as f64).collect();
+        let r = p95(&mut v);
         assert_eq!(r, 19.0)
     }
 
     #[test]
     fn interpolated_index() {
-        let v: Vec<f64> = (1..=20).map(|x| x as f64).collect();
-        let r = p95(&v);
+        let mut v: Vec<f64> = (1..=20).map(|x| x as f64).collect();
+        let r = p95(&mut v);
         assert_eq!(r, 19.05)
     }
 
     #[test]
     fn dupes_at_boundary() {
-        let v: Vec<f64> = vec![1.0, 2.0, 3.0, 50.0, 50.0];
-        let r = p95(&v);
+        let mut v: Vec<f64> = vec![1.0, 2.0, 3.0, 50.0, 50.0];
+        let r = p95(&mut v);
         assert_eq!(r, 50.0)
     }
 
     #[test]
     fn extreme_values() {
-        let v: Vec<f64> = vec![f64::MIN, f64::MAX];
-        let r = p95(&v);
+        let mut v: Vec<f64> = vec![f64::MIN, f64::MAX];
+        let r = p95(&mut v);
         assert_eq!(r, 1.617923821376084e308)
     }
 
     #[test]
     fn infinite_values() {
-        let v: Vec<f64> = vec![1.0, f64::INFINITY];
-        let r = p95(&v);
+        let mut v: Vec<f64> = vec![1.0, f64::INFINITY];
+        let r = p95(&mut v);
         assert_eq!(r, f64::INFINITY)
     }
 
     #[test]
     fn nan_values() {
-        let v: Vec<f64> = vec![1.0, f64::NAN];
-        let r = p95(&v);
+        let mut v: Vec<f64> = vec![1.0, f64::NAN];
+        let r = p95(&mut v);
         assert!(r.is_nan())
     }
 
     #[test]
     fn negative_values() {
-        let v: Vec<f64> = vec![-1.0, -1.0];
-        let r = p95(&v);
+        let mut v: Vec<f64> = vec![-1.0, -1.0];
+        let r = p95(&mut v);
         assert_eq!(r, -1.0)
     }
 }
