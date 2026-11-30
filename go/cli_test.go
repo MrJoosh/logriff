@@ -207,8 +207,8 @@ func Test_parseArgs(t *testing.T) {
 			name: "check option defaults",
 			argv: []string{},
 			want: args{
-				statusMin:   new(0),
-				statusMax:   new(0),
+				statusMin:   nil,
+				statusMax:   nil,
 				method:      "",
 				path:        "",
 				minDuration: new(0.0),
@@ -239,7 +239,7 @@ func Test_parseArgs(t *testing.T) {
 			argv: []string{"--status-min", "300", "--format", "json", "/foo/bar"},
 			want: args{
 				statusMin:   new(300),
-				statusMax:   new(0),
+				statusMax:   nil,
 				method:      "",
 				path:        "",
 				minDuration: new(0.0),
@@ -255,8 +255,8 @@ func Test_parseArgs(t *testing.T) {
 			name: "method case insensitive",
 			argv: []string{"-m", "get"},
 			want: args{
-				statusMin:   new(0),
-				statusMax:   new(0),
+				statusMin:   nil,
+				statusMax:   nil,
 				method:      "GET",
 				path:        "",
 				minDuration: new(0.0),
@@ -273,7 +273,7 @@ func Test_parseArgs(t *testing.T) {
 			argv: []string{"--status-min=300", "--format=json", "/foo/bar"},
 			want: args{
 				statusMin:   new(300),
-				statusMax:   new(0),
+				statusMax:   nil,
 				method:      "",
 				path:        "",
 				minDuration: new(0.0),
