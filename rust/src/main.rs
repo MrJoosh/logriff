@@ -38,10 +38,7 @@ fn main() -> ExitCode {
                 eprintln!("{}", err);
                 return ExitCode::from(2);
             }
-            ParseError::Strict {
-                line: _,
-                message: _,
-            } => {
+            ParseError::Strict { .. } => {
                 eprintln!("{}", err);
                 return ExitCode::from(3);
             }
