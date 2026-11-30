@@ -105,21 +105,13 @@ mod test_comma {
     use super::comma;
 
     #[test]
-    fn test_1m() {
-        let r = comma(1000000);
-        assert_eq!(r, "1,000,000".to_string())
-    }
-
-    #[test]
-    fn test_6_digits() {
-        let r = comma(100000);
-        assert_eq!(r, "100,000".to_string())
-    }
-
-    #[test]
-    fn test_no_commas() {
-        let r = comma(100);
-        assert_eq!(r, "100".to_string())
+    fn comma_boundaries() {
+        assert_eq!(comma(0), "0");
+        assert_eq!(comma(999), "999");
+        assert_eq!(comma(1000), "1,000");
+        assert_eq!(comma(10000), "10,000");
+        assert_eq!(comma(100000), "100,000");
+        assert_eq!(comma(1_000_000), "1,000,000");
     }
 }
 
