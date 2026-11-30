@@ -123,4 +123,23 @@ mod test_generate_stats {
         let stats = generate_stats(Cursor::new(bad), &Args::default()).unwrap();
         assert_eq!((stats.lines, stats.error), (1, 1))
     }
+
+    #[test]
+    fn two_paths_with_different_query_strings_increment_same_path() {
+        let lines = format!(
+            "{}\n{}\n",
+            LogLine {
+                path: "/foo/bar?baz=spam",
+                ..Default::default()
+            }
+            .as_string(),
+            LogLine {
+                path: "/foo/bar?baz=eggs",
+                ..Default::default()
+            }
+            .as_string()
+        );
+        let stats = generate_stats(Cursor::new(lines), &Args::default()).unwrap();
+        assert_eq!(stats.route_distribution.get("/foo/bar"), Some(&2))
+    }
 }

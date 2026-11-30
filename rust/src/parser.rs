@@ -442,4 +442,15 @@ mod validate_line_tests {
 
         assert!(err.contains("invalid method"))
     }
+
+    #[test]
+    fn query_string_is_stripped_from_path() {
+        let line = LogLine {
+            path: "/foo/bar?baz=spam",
+            ..Default::default()
+        };
+        let r = validate_line(&line.as_raw_parsed()).unwrap();
+
+        assert_eq!(r.path, "/foo/bar")
+    }
 }
