@@ -168,12 +168,6 @@ func parseArgs(argv []string) (args, error) {
 	}
 
 	// Apply defaults
-	if out.statusMin == nil {
-		out.statusMin = new(0)
-	}
-	if out.statusMax == nil {
-		out.statusMax = new(0)
-	}
 	if out.minDuration == nil {
 		out.minDuration = new(0.0)
 	}
