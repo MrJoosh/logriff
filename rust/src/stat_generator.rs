@@ -7,12 +7,14 @@ use std::io::stdin;
 use std::io::BufRead;
 use std::io::BufReader;
 
-pub fn generate_stats(path: &str, args: &Args) -> Result<Stats, ParseError> {
-    let mut reader: Box<dyn BufRead> = match path {
-        "-" => Box::new(BufReader::new(stdin())),
-        file_path => Box::new(BufReader::new(File::open(file_path)?)),
-    };
+pub fn generate_stats_from_path(path: &str, args: &Args) -> Result<Stats, ParseError> {
+    match path {
+        "-" => generate_stats(stdin().lock(), args),
+        path => generate_stats(BufReader::new(File::open(path)?), args),
+    }
+}
 
+pub fn generate_stats<R: BufRead>(mut reader: R, args: &Args) -> Result<Stats, ParseError> {
     let mut stats: Stats = Stats::new();
     let mut line: String = String::new();
     loop {
@@ -22,7 +24,7 @@ pub fn generate_stats(path: &str, args: &Args) -> Result<Stats, ParseError> {
             break;
         }
         stats.lines += 1;
-        line = line.trim().to_string();
+        line = line.trim_end_matches(['\r', '\n']).to_string();
         let parsed_raw = match parse_line(&line) {
             Ok(parsed_raw) => parsed_raw,
             Err(err) => {
@@ -66,4 +68,59 @@ pub fn generate_stats(path: &str, args: &Args) -> Result<Stats, ParseError> {
     }
 
     Ok(stats)
+}
+
+#[cfg(test)]
+mod test_generate_stats {
+    use std::io::Cursor;
+
+    use crate::{cli::Args, test_helpers::LogLine};
+
+    use super::generate_stats;
+
+    #[test]
+    fn counts_total_matched_and_errors_without_aborting() {
+        let input = format!("not a log\n{}\n", LogLine::default().as_string());
+        let stats = generate_stats(Cursor::new(input), &Args::default()).unwrap();
+        assert_eq!((stats.lines, stats.matched, stats.error), (2, 1, 1));
+    }
+
+    #[test]
+    fn strict_stops_at_first_bad_line_with_line_number() {
+        let input = format!("{}\nnot a log\n", LogLine::default().as_string());
+        let err = generate_stats(
+            Cursor::new(input),
+            &Args {
+                strict: true,
+                ..Default::default()
+            },
+        )
+        .unwrap_err();
+        assert!(matches!(
+            err,
+            crate::types::ParseError::Strict { line: 2, .. }
+        ));
+    }
+
+    #[test]
+    fn filters_change_matched_not_total() {
+        let input = LogLine::default().as_string();
+        let args = Args {
+            status_min: Some(500),
+            ..Default::default()
+        };
+        let stats = generate_stats(Cursor::new(input), &args).unwrap();
+        assert_eq!((stats.lines, stats.matched), (1, 0));
+    }
+
+    #[test]
+    fn leading_whitespace_malformed_crlf_accepted() {
+        let good = format!("{}\r\n", LogLine::default().as_string());
+        let stats = generate_stats(Cursor::new(good), &Args::default()).unwrap();
+        assert_eq!(stats.matched, 1);
+
+        let bad = format!(" {}\n", LogLine::default().as_string());
+        let stats = generate_stats(Cursor::new(bad), &Args::default()).unwrap();
+        assert_eq!((stats.lines, stats.error), (1, 1))
+    }
 }

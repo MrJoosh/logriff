@@ -3,7 +3,7 @@ use logriff::{
     aggregator::aggregate,
     cli::{validate_args, Args},
     formatter::format_output,
-    stat_generator::generate_stats,
+    stat_generator::generate_stats_from_path,
     types::{Output, ParseError, Stats},
 };
 use std::{
@@ -12,8 +12,6 @@ use std::{
 };
 
 fn main() -> ExitCode {
-    // TODO: parse flags, stream input, apply filters, aggregate metrics, and emit output.
-    // See README.md for the full CLI specification and output formats.
     let args = match Args::try_parse() {
         Ok(args) => args,
         Err(err) => match err.kind() {
@@ -33,7 +31,7 @@ fn main() -> ExitCode {
         return ExitCode::FAILURE;
     };
 
-    let stats: Stats = match generate_stats(&args.file, &args) {
+    let stats: Stats = match generate_stats_from_path(&args.file, &args) {
         Ok(stats) => stats,
         Err(err) => match err {
             ParseError::Io(_) => {
@@ -52,7 +50,7 @@ fn main() -> ExitCode {
 
     let output_data: Output = aggregate(&stats, &args.top_routes);
 
-    let output: String = match format_output(output_data, args.format) {
+    let output: String = match format_output(output_data, args.format, args.top_routes) {
         Ok(output) => output,
         Err(err) => {
             eprintln!("{}", err);
